@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="theme-color" content="#123f7a">
+  <meta name="description" content="Book your boat trip between <?= e($anilaoOrigin) ?> and Tingloy with E-tawid.">
+  <title>E-tawid — Your island crossing, made easy</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin=""><link rel="stylesheet" href="styles.css?v=95"><script defer src="booking.js?v=32"></script><script defer src="route-search.js?v=1"></script><script defer src="header.js?v=5"></script><script defer src="hero-slideshow.js?v=3"></script><script defer src="home-hero.js?v=2"></script><script defer src="destination-carousel.js?v=1"></script><script defer src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script><script defer src="route-map.js?v=2"></script><script defer src="live-sync.js?v=1" data-live-sync></script>
+
+</head>
+<body class="landing-page"
+  data-etawid-traveler-form="<?= e((string) json_encode(['names' => $travelerNames, 'ages' => $travelerAges], JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_AMP | JSON_HEX_QUOT)) ?>"
+  data-etawid-routes="<?= e((string) json_encode(array_map(static fn($r) => $r['times'], $routes), JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_AMP | JSON_HEX_QUOT)) ?>"
+  data-etawid-vessels="<?= e((string) json_encode($vesselsByRoute, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_AMP | JSON_HEX_QUOT)) ?>"
+  data-etawid-anilao-origin="<?= e((string) json_encode($anilaoOrigin, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_AMP | JSON_HEX_QUOT)) ?>"
+  data-etawid-server-now="<?= time() ?>">
+  <?php if ($landingDisruptions): $announcementKey = hash('sha256', implode('|', array_map(static fn(array $notice): string => $notice['id'] . ':' . $notice['travel_date'] . ':' . $notice['reason'] . ':' . $notice['updated_at'], $landingDisruptions))); ?>
+  <dialog class="sailing-announcement-dialog" id="sailingAnnouncementDialog" aria-labelledby="sailingAnnouncementTitle" data-announcement-key="<?= e($announcementKey) ?>">
+    <div class="sailing-announcement-top"><span class="sailing-announcement-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 3 2.8 20h18.4L12 3Z"/><path d="M12 9v5m0 3h.01"/></svg></span><span class="sailing-announcement-kicker">E-TAWID TRAVEL UPDATE</span><form method="dialog"><button class="sailing-announcement-close" aria-label="Close announcement">×</button></form></div>
+    <h2 id="sailingAnnouncementTitle">Sailing postponement notice</h2>
+    <p class="sailing-announcement-intro">Please review the affected travel date(s) before making a booking.</p>
+    <div class="sailing-announcement-list">
+      <?php foreach ($landingDisruptions as $notice): ?>
+        <article class="sailing-announcement-item"><div class="sailing-announcement-date"><span>SAILINGS POSTPONED</span><strong><?= e((new DateTimeImmutable((string) $notice['travel_date']))->format('l, F j, Y')) ?></strong></div><p><?= e($notice['reason']) ?></p><small>All routes and departure times are unavailable for this date.</small></article>
+      <?php endforeach; ?>
+    </div>
+    <p class="sailing-announcement-footnote">If you already have a booking for an affected trip, check the email address on your booking for an update.</p>
+    <form method="dialog" class="sailing-announcement-action"><button class="primary-button" type="submit">Got it, close announcement</button></form>
+  </dialog>
+  <script>(function(){const dialog=document.getElementById('sailingAnnouncementDialog');if(!dialog)return;const key='etawid-sailing-announcement:'+dialog.dataset.announcementKey;const show=()=>{try{if(sessionStorage.getItem(key)==='dismissed')return}catch(error){}if(!dialog.open)dialog.showModal()};dialog.addEventListener('close',()=>{try{sessionStorage.setItem(key,'dismissed')}catch(error){}});const accountDialog=document.getElementById('accountRequiredDialog');if(accountDialog?.open)accountDialog.addEventListener('close',show,{once:true});else show()})();</script>
+  <?php endif; ?>
+  <?php if (is_array($saved)): ?><div class="booking-success-toast" id="bookingSuccessToast" role="status" aria-live="polite"><span class="booking-success-icon" aria-hidden="true">✓</span><span><strong>Booked successfully</strong><small>Request <?= e((string) ($saved['code'] ?? '')) ?> was sent for staff confirmation.</small></span><button type="button" aria-label="Dismiss notification" data-dismiss-booking-toast>×</button></div><?php endif; ?>
+  <?php if ($landingAuthOpen): ?><dialog class="account-required-dialog" id="accountRequiredDialog" aria-labelledby="accountRequiredTitle"><form method="dialog"><button class="account-required-close" aria-label="Close sign-in prompt">×</button></form><span class="account-required-icon" aria-hidden="true">♙</span><span class="route-search-kicker">YOUR E-TAWID ACCOUNT</span><h2 id="accountRequiredTitle"><?= isset($_GET['account_required']) ? 'Sign in before booking' : 'Welcome back' ?></h2><p><?= isset($_GET['account_required']) ? 'Please sign in or create an account before booking. Your bookings and trip updates stay together here.' : 'Sign in to manage your ferry bookings and tickets.' ?></p><?php if ($landingAuthError !== ''): ?><div class="error-panel" role="alert"><?= e((string) $landingAuthError) ?></div><?php endif; ?><form class="landing-signin-form" method="post" action="account.php?mode=login"><input type="hidden" name="action" value="login"><input type="hidden" name="csrf_token" value="<?= e($csrf) ?>"><input type="hidden" name="return_to" value="<?= e($landingReturnTo) ?>"><label>Email address<input type="email" name="email" autocomplete="username" value="<?= e((string) $landingAuthEmail) ?>" required></label><label>Password<input type="password" name="password" autocomplete="current-password" required></label><button class="primary-button" type="submit">Sign in <span aria-hidden="true">→</span></button></form><a class="account-required-register" href="account.php?mode=register&amp;return_to=<?= rawurlencode($landingReturnTo) ?>">New to E-tawid? Create an account</a></dialog><?php endif; ?>
+  <header class="topbar"><a class="brand" href="index.php" aria-label="E-tawid home"><span class="brand-mark"><svg viewBox="0 0 32 32" aria-hidden="true" focusable="false"><path d="M5 19.5h22l-3.1 5.2a3.1 3.1 0 0 1-2.7 1.5H10.8a3.1 3.1 0 0 1-2.7-1.5L5 19.5Z" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-width="1.8"/><path d="M9 17V9.5h10V17m0-4h4l3 6.5M13 13h3m-3 3h3M4 28c1.7-1.3 3.3-1.3 5 0s3.3 1.3 5 0 3.3-1.3 5 0 3.3 1.3 5 0 3.3-1.3 5 0" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8"/></svg></span><span>e-tawid<small>BATANGAS • PHILIPPINES<br>ANILAO • TINGLOY</small></span></a>
+    <nav class="nav-links" aria-label="Main navigation"><a href="index.php" class="is-active">Home</a><a href="#destinations">Destinations</a><a href="#routes">Routes</a><a href="#about">About Us</a><a href="manage-bookings.php">Manage bookings</a></nav>
+    <details class="mobile-nav"><summary aria-label="Open navigation menu"><span></span><span></span><span></span><b>Menu</b></summary><nav aria-label="Mobile navigation"><a href="index.php">Home</a><a href="#destinations">Destinations</a><a href="#routes">Routes</a><a href="#about">About Us</a><a href="manage-bookings.php">Manage bookings</a></nav></details>
+    <div class="header-actions"><?php if ($passenger): ?><details class="profile-menu"><summary aria-label="Open account menu"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="3.4"></circle><path d="M5.5 20c.5-3.2 2.7-5 6.5-5s6 1.8 6.5 5"></path></svg><span class="profile-menu-name"><?= e($passenger['name']) ?></span><span class="profile-chevron">⌄</span></summary><div class="profile-panel"><div class="profile-panel-heading"><span class="profile-avatar"><?= e(mb_strtoupper(mb_substr($passenger['name'], 0, 1))) ?></span><span><strong><?= e($passenger['name']) ?></strong><small>Passenger account</small></span></div><div class="profile-info"><span>Email</span><strong><?= e($passenger['email']) ?></strong><span>Mobile</span><strong><?= e($passenger['phone']) ?></strong></div><a class="profile-link" href="manage-bookings.php">My bookings <span>→</span></a><button class="profile-logout" type="button" data-open-logout>Log out</button></div></details><?php else: ?><button class="account-cta home-login-link" type="button" data-open-account-modal><span aria-hidden="true">♟</span> Login / Sign Up</button><?php endif; ?></div>
+  </header>
+
+  <main id="home"><section class="hero" aria-labelledby="hero-title"><div class="hero-image" aria-hidden="true"></div><div class="hero-wash" aria-hidden="true"></div>
+    <div class="hero-copy"><h1 id="hero-title">Your Journey<br>Across the Sea<br><em>Starts Here.</em></h1><p>Book your ferry ticket easily with<br>E-TAWID – <?= e($anilaoOrigin) ?> to Tingloy and beyond.</p><div class="hero-actions"><a class="hero-link" href="#about">Learn More <span aria-hidden="true">→</span></a><button class="hero-tutorial" type="button" data-open-tutorial><span aria-hidden="true">●</span> See how it works</button></div></div>
+
+    <dialog class="home-booking-dialog" id="homeBookingDialog" aria-labelledby="routeSearchTitle"><form method="dialog" class="home-booking-close-form"><button class="home-booking-close" aria-label="Close booking search">×</button></form><section class="route-search-card" aria-labelledby="routeSearchTitle">
+      <div class="route-search-heading"><span class="route-search-kicker">PLAN YOUR CROSSING</span><h2 id="routeSearchTitle">Where would you like to go?</h2><p>Search a destination to see the available ferry route.</p></div>
+      <form class="route-search-form" id="routeSearchForm">
+        <label for="routeDestination">DESTINATION</label>
+        <div class="route-search-controls"><select id="routeDestination" name="destination" required><option value="" selected disabled>Choose your destination</option><option value="tingloy">Tingloy Island</option><option value="mainland"><?= e($anilaoOrigin) ?> mainland</option></select><button class="primary-button" type="submit">Search routes <span aria-hidden="true">→</span></button></div>
+      </form>
+      <div class="route-search-result" id="routeSearchResult" aria-live="polite" hidden></div>
+    </section></dialog><div class="hero-bottom-wave" aria-hidden="true"><svg viewBox="0 0 1440 170" preserveAspectRatio="none" focusable="false"><defs><linearGradient id="waveBlue" x1="0" x2="1"><stop offset="0" stop-color="#0755a6"/><stop offset=".53" stop-color="#0879d4"/><stop offset="1" stop-color="#0751a2"/></linearGradient><linearGradient id="waveCyan" x1="0" x2="1"><stop offset="0" stop-color="#0874cf"/><stop offset=".55" stop-color="#15c3f5"/><stop offset="1" stop-color="#0570cf"/></linearGradient></defs><path class="wave-front" d="M0 31 C190 12 362 51 548 93 C741 137 900 151 1083 121 C1227 98 1354 65 1440 43 L1440 170 L0 170Z"/><path class="wave-back" d="M0 50 C180 26 350 50 540 91 C750 136 910 158 1080 127 C1220 102 1340 68 1440 53 L1440 170 L0 170Z"/><path class="wave-highlight" d="M0 31 C190 12 362 51 548 93 C741 137 900 151 1083 121 C1227 98 1354 65 1440 43"/></svg></div><div class="hero-bottom"><div class="hero-slide-dots" role="group" aria-label="Choose hero image"><button class="is-active" type="button" aria-label="Show image 1" data-hero-slide="0"></button><button type="button" aria-label="Show image 2" data-hero-slide="1"></button><button type="button" aria-label="Show image 3" data-hero-slide="2"></button></div><div class="hero-signoff"><span aria-hidden="true"></span> Travel. Book. Explore.</div></div>
+  </section>
+
+  <section class="content-section destinations-page" id="destinations" aria-labelledby="destinationsTitle">
+  <div class="destinations-hero">
+    <div class="destinations-hero-photo" aria-hidden="true"></div>
+    <div class="destinations-hero-shade" aria-hidden="true"></div>
+    <div class="destinations-hero-copy">
+      <span class="destinations-kicker"><i aria-hidden="true"></i> EXPLORE DESTINATIONS</span>
+      <h1 id="destinationsTitle">Discover the Beautiful<br><em>Islands of Batangas</em></h1>
+      <p>Experience the charm of <?= e($anilaoOrigin) ?> and Tingloy —<br>two islands, one unforgettable journey.</p>
+    </div>
+  </div>
+  <div class="destination-cards">
+    <article class="destination-card">
+      <div class="destination-card-photo destination-carousel" data-destination-carousel role="region" aria-label="Anilao photo carousel">
+        <div class="destination-carousel-slides" aria-live="off">
+          <figure class="destination-carousel-slide is-active"><img src="assets/bg.jpeg" alt="Ferry crossing the blue waters near Anilao"></figure>
+          <figure class="destination-carousel-slide" hidden><img src="assets/bggg.jpg" alt="Passenger ferries near the Anilao coast" loading="lazy"></figure>
+          <figure class="destination-carousel-slide" hidden><img src="assets/bgg.jpeg" alt="Ferry approaching the Anilao shoreline" loading="lazy"></figure>
+        </div>
+        <button class="destination-carousel-control is-previous" type="button" data-carousel-previous aria-label="Previous Anilao photo"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg></button>
+        <button class="destination-carousel-control is-next" type="button" data-carousel-next aria-label="Next Anilao photo"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></button>
+        <div class="destination-carousel-dots" role="group" aria-label="Choose an Anilao photo"><button type="button" aria-label="Show Anilao photo 1" aria-current="true"></button><button type="button" aria-label="Show Anilao photo 2" aria-current="false"></button><button type="button" aria-label="Show Anilao photo 3" aria-current="false"></button></div>
+      </div>
+      <div class="destination-card-content">
+        <h2><?= e($anilaoOrigin) ?></h2>
+        <h3>A coastal paradise in Batangas</h3>
+        <p>Known for its clear waters, white sand beaches, and vibrant marine life, <?= e($anilaoOrigin) ?> is the perfect getaway for travelers and nature lovers.</p>
+        <div class="destination-features"><span><b aria-hidden="true">≋</b>Beaches &amp;<br>Diving Sites</span><span><b aria-hidden="true">▣</b>Scenic<br>Views</span><span><b aria-hidden="true">☀</b>Relaxing<br>Getaway</span></div>
+      </div>
+    </article>
+    <article class="destination-card">
+      <div class="destination-card-photo destination-carousel" data-destination-carousel role="region" aria-label="Tingloy photo carousel">
+        <div class="destination-carousel-slides" aria-live="off">
+          <figure class="destination-carousel-slide is-active"><img src="assets/spot.jpg" alt="Clear water, beach, and green hills in Tingloy"></figure>
+          <figure class="destination-carousel-slide" hidden><img src="assets/spot2.jpeg" alt="Masasa Beach in Tingloy" loading="lazy"></figure>
+          <figure class="destination-carousel-slide" hidden><img src="assets/spot3.jpeg" alt="Rocky island surrounded by clear water near Tingloy" loading="lazy"></figure>
+        </div>
+        <button class="destination-carousel-control is-previous" type="button" data-carousel-previous aria-label="Previous Tingloy photo"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg></button>
+        <button class="destination-carousel-control is-next" type="button" data-carousel-next aria-label="Next Tingloy photo"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></button>
+        <div class="destination-carousel-dots" role="group" aria-label="Choose a Tingloy photo"><button type="button" aria-label="Show Tingloy photo 1" aria-current="true"></button><button type="button" aria-label="Show Tingloy photo 2" aria-current="false"></button><button type="button" aria-label="Show Tingloy photo 3" aria-current="false"></button></div>
+      </div>
+      <div class="destination-card-content">
+        <h2>Tingloy</h2>
+        <h3>A hidden gem of Batangas</h3>
+        <p>Discover the serene beauty of Tingloy, a peaceful island known for pristine beaches, laid-back vibes, and rich marine life.</p>
+        <div class="destination-features"><span><b aria-hidden="true">☀</b>Pristine<br>Beaches</span><span><b aria-hidden="true">◉</b>Snorkeling<br>Spots</span><span><b aria-hidden="true">▲</b>Island<br>Adventure</span></div>
+      </div>
+    </article>
+  </div>
+  <div class="destinations-bottom-wave" aria-hidden="true"></div>
+</section>
+
+  <section class="content-section about-page" id="about" aria-labelledby="aboutTitle">
+    <div class="about-hero">
+      <div class="about-hero-photo" aria-hidden="true"></div><div class="about-hero-shade" aria-hidden="true"></div>
+      <div class="about-copy"><span class="about-kicker">ABOUT US</span><h1 id="aboutTitle">E-Tawid<br><em>Island Crossings</em></h1><p>E-TAWID is a web-based ferry booking system built to make travel between <?= e($anilaoOrigin) ?> and Tingloy easier. Explore routes, book tickets, manage passenger details, and keep your trip information in one place.</p></div>
+      <div class="about-video-wrap"><iframe class="about-video" src="https://www.youtube-nocookie.com/embed/EPBFgEOgFJM?autoplay=1&amp;mute=1&amp;playsinline=1&amp;loop=1&amp;playlist=EPBFgEOgFJM&amp;controls=1&amp;rel=0" title="E-tawid About Us video" allow="autoplay; encrypted-media; picture-in-picture; web-share" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen></iframe></div>
+    </div>
+    <div class="about-cards">
+      <article class="about-card"><span class="about-card-icon" aria-hidden="true">&#9733;</span><h2>Our Mission and Vision</h2><p>Make island travel simpler with clear information and convenient ferry booking.</p><i aria-hidden="true"></i></article>
+      <article class="about-card"><span class="about-card-icon" aria-hidden="true">&#10003;</span><h2>Our Core Values</h2><p>We value reliability, helpful service, and an easier trip for every passenger.</p><i aria-hidden="true"></i></article>
+      <article class="about-card"><span class="about-card-icon" aria-hidden="true">&#9973;</span><h2>Our Fleet / Trips</h2><p>Explore current ferry schedules and trips between <?= e($anilaoOrigin) ?> and Tingloy.</p><a href="#routes">See the route <b aria-hidden="true">&rarr;</b></a></article>
+    </div>
+    <div class="about-bottom-wave" aria-hidden="true"></div>
+  </section>  <section class="content-section route-map-section" id="routes" aria-labelledby="routeMapTitle">
+    <div class="routes-hero"><div class="routes-hero-photo" aria-hidden="true"></div><div class="routes-hero-shade" aria-hidden="true"></div><div class="routes-hero-copy"><span class="routes-kicker"><i aria-hidden="true">●</i> ROUTES</span><h1 id="routeMapTitle">Follow the route to <em>Tingloy</em></h1><p>Experience a smooth and reliable ferry crossing from Batangas to Tingloy.</p></div></div>
+    <div class="route-map-layout" data-current-origin="<?= strtolower(e($anilaoOrigin)) ?>">
+      <aside class="route-map-info" aria-label="Route map guide">
+        <h2 class="route-map-title"><span aria-hidden="true">⌖</span> Route Information</h2><span class="route-map-kicker">SELECT A MAINLAND PORT</span>
+        <div class="route-map-port-options" role="group" aria-label="Choose the ferry departure port">
+          <button type="button" class="route-map-port<?= $anilaoOrigin === 'Anilao' ? ' is-active' : '' ?>" data-route-origin="anilao" aria-pressed="<?= $anilaoOrigin === 'Anilao' ? 'true' : 'false' ?>">Anilao Port</button>
+          <button type="button" class="route-map-port<?= $anilaoOrigin === 'Talaga' ? ' is-active' : '' ?>" data-route-origin="talaga" aria-pressed="<?= $anilaoOrigin === 'Talaga' ? 'true' : 'false' ?>">Talaga Port</button>
+        </div>
+        <p class="route-map-summary" id="routeMapSummary" role="status"><?= e($anilaoOrigin) ?> Port ↔ Tingloy Ferry Terminal</p>
+        <div class="route-map-legend"><span><i class="route-map-dot route-map-dot-origin"></i> Departure port</span><span><i class="route-map-dot route-map-dot-destination"></i> Tingloy Ferry Terminal</span><span><i class="route-map-line"></i> Approximate ferry crossing</span></div>
+        <a class="route-map-open" id="routeMapOpen" href="https://www.openstreetmap.org/#map=14/13.71/120.90" target="_blank" rel="noopener noreferrer">Open street map in a new tab <span aria-hidden="true">↗</span></a>
+      </aside>
+      <div class="route-map-frame"><div id="routeMap" class="route-map-canvas" role="application" aria-label="Interactive street map showing the selected port and Tingloy Ferry Terminal"></div><noscript><p class="route-map-fallback">Enable JavaScript to view the interactive street map. <a href="https://www.openstreetmap.org/#map=14/13.71/120.90">Open the map in OpenStreetMap.</a></p></noscript></div>
+    </div>
+    <p class="route-map-note">The dashed line shows the general ferry crossing only. It is not a live vessel tracker or a street-by-street navigation route.</p>
+  </section>
+  </main>
+
+  <dialog class="home-info-dialog" id="aboutDialog" aria-labelledby="aboutDialogTitle"><form method="dialog"><button class="home-info-close" aria-label="Close">×</button></form><span class="route-search-kicker">ABOUT E-TAWID</span><h2 id="aboutDialogTitle">Who We Are</h2><p>E-TAWID is a web-based ticketing and online booking system for the Anilao–Tingloy ferry route, designed to make planning and managing your crossing easier.</p><button class="primary-button" type="button" data-close-page-dialog>Back to Home</button></dialog>
+  <dialog class="home-info-dialog" id="contactDialog" aria-labelledby="contactDialogTitle"><form method="dialog"><button class="home-info-close" aria-label="Close">×</button></form><span class="route-search-kicker">TRAVEL SUPPORT</span><h2 id="contactDialogTitle">How can we help?</h2><p>Sign in to review your booking or open the travel desk to see your trip status and available passenger actions.</p><a class="primary-button" href="manage-bookings.php">Open Manage Bookings <span aria-hidden="true">→</span></a></dialog>
+
+  <dialog class="modal tutorial-modal" id="tutorialModal" aria-labelledby="tutorialTitle"><form method="dialog"><button class="modal-close" aria-label="Close">×</button></form><div class="eyebrow dark">A QUICK WALKTHROUGH</div><h2 id="tutorialTitle">How to book your trip</h2><p class="modal-lead">Everything you need to cross with confidence.</p><div class="video-frame"><video id="tutorialVideo" controls playsinline preload="metadata" <?= $videoExists ? '' : 'hidden' ?>><source src="<?= e($videoPath) ?>" type="video/mp4">Your browser cannot play this video.</video><?php if (!$videoExists): ?><div class="video-placeholder"><span class="big-play">▶</span><strong>Your booking tutorial</strong><small>Add your video as <code>tuts.mp4</code> beside index.php or in <code>assets/</code>.</small></div><?php endif; ?></div><div class="tutorial-steps"><span><b>01</b> Choose your route</span><span><b>02</b> Pick a date &amp; time</span><span><b>03</b> Add passenger details</span></div><button class="primary-button modal-wide" id="tutorialBook" type="button">Got it, let's book <span>→</span></button></dialog>
+  <?php if ($passenger): ?><dialog class="modal logout-modal" id="logoutDialog" aria-labelledby="logoutTitle"><form method="dialog"><button class="modal-close" aria-label="Close">×</button></form><div class="logout-mark">↪</div><div class="eyebrow dark">SIGN OUT</div><h2 id="logoutTitle">Are you sure you want to log out?</h2><p class="modal-lead">You can sign back in any time to view your bookings and tickets.</p><div class="logout-actions"><button class="secondary-button" type="button" data-close-logout>Cancel</button><button class="primary-button" type="button" data-confirm-logout>Log out</button></div></dialog><form id="logoutForm" method="post" action="account.php" hidden><input type="hidden" name="action" value="logout"><input type="hidden" name="csrf_token" value="<?= e($csrf) ?>"></form><?php endif; ?>
+  <?php if (is_array($saved)): ?><script>(function(){const toast=document.getElementById('bookingSuccessToast');if(!toast)return;let timer=window.setTimeout(dismiss,4000);function dismiss(){window.clearTimeout(timer);toast.classList.add('is-leaving');window.setTimeout(()=>toast.remove(),220)}toast.querySelector('[data-dismiss-booking-toast]')?.addEventListener('click',dismiss);})();</script><?php endif; ?>
+  <?php if ($landingAuthOpen): ?><script>(function(){const dialog=document.getElementById('accountRequiredDialog');if(!dialog)return;dialog.showModal();dialog.addEventListener('close',()=>{const url=new URL(window.location.href);url.searchParams.delete('account_required');url.searchParams.delete('show_login');url.searchParams.delete('return_to');window.history.replaceState({},'',url)});})();</script><?php else: ?><script>document.querySelector('[data-open-account-modal]')?.addEventListener('click',()=>{const url=new URL(window.location.href);url.searchParams.set('show_login','1');window.location.href=url});</script><?php endif; ?>
+</body></html>
+
+
